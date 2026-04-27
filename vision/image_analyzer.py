@@ -8,16 +8,16 @@ from dotenv import load_dotenv
 
 load_dotenv()
 
-# Module-level singleton — avoids "client has been closed" errors
 _genai_client: genai.Client | None = None
 
-
-def _client() -> genai.Client:
-    global _genai_client
-    if _genai_client is None:
-        _genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
-    return _genai_client
-
+# Models tried in order — skips 503/429 automatically
+_VISION_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash-lite",
+    "gemini-flash-latest",
+]
 
 _MIME_MAP = {
     ".jpg": "image/jpeg",
@@ -36,21 +36,39 @@ _HEADERS = {
 }
 
 
+def _client() -> genai.Client:
+    global _genai_client
+    if _genai_client is None:
+        _genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+    return _genai_client
+
+
+def _generate_with_fallback(contents: list) -> str:
+    """Try vision models in order, skip on 503/429."""
+    last_err = "No models available"
+    for model in _VISION_MODELS:
+        try:
+            response = _client().models.generate_content(model=model, contents=contents)
+            return response.text
+        except Exception as e:
+            err = str(e)
+            if "503" in err or "429" in err or "UNAVAILABLE" in err or "quota" in err.lower():
+                last_err = f"{model}: {err[:80]}"
+                continue
+            raise  # propagate unexpected errors immediately
+    return f"Image analysis failed (all models unavailable): {last_err}"
+
+
 def analyze_image(image_path: str, question: str = "Describe this image in detail", language: str = "ar") -> str:
     """Analyze a local image file using Gemini Vision."""
     try:
         image_data = Path(image_path).read_bytes()
         mime_type = _MIME_MAP.get(Path(image_path).suffix.lower(), "image/jpeg")
         lang_instruction = "Respond in Arabic." if language == "ar" else "Respond in English."
-        prompt = f"{lang_instruction} {question}"
-        response = _client().models.generate_content(
-            model="gemini-2.5-flash",
-            contents=[
-                types.Part.from_bytes(data=image_data, mime_type=mime_type),
-                prompt,
-            ],
-        )
-        return response.text
+        return _generate_with_fallback([
+            types.Part.from_bytes(data=image_data, mime_type=mime_type),
+            f"{lang_instruction} {question}",
+        ])
     except Exception as e:
         return f"Image analysis failed: {str(e)}"
 

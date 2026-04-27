@@ -3,6 +3,7 @@ from fastapi.responses import FileResponse
 from agent.graph import run_agent
 from voice.stt import transcribe_audio
 from voice.tts import save_audio
+import base64
 import tempfile
 import os
 
@@ -31,12 +32,14 @@ async def process_voice(
         output_path = input_path.replace(suffix, "_response.mp3")
         save_audio(response_text, output_path)
 
+        # HTTP headers are ASCII-only — base64-encode Arabic/Unicode text
         return FileResponse(
             output_path,
             media_type="audio/mpeg",
             headers={
-                "X-Transcript": transcript,
-                "X-Response": response_text,
+                "X-Transcript": base64.b64encode(transcript.encode()).decode(),
+                "X-Response":   base64.b64encode(response_text.encode()).decode(),
+                "Access-Control-Expose-Headers": "X-Transcript, X-Response",
             },
         )
     finally:

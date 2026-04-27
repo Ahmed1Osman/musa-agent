@@ -8,12 +8,35 @@ load_dotenv()
 # Module-level singleton — avoids "client has been closed" errors
 _genai_client: genai.Client | None = None
 
+_TEXT_MODELS = [
+    "gemini-2.5-flash",
+    "gemini-2.0-flash",
+    "gemini-2.5-flash-lite",
+    "gemini-2.0-flash-lite",
+    "gemini-flash-latest",
+]
+
 
 def _client() -> genai.Client:
     global _genai_client
     if _genai_client is None:
         _genai_client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
     return _genai_client
+
+
+def _generate_with_fallback(prompt: str) -> str:
+    """Try text models in order, skip on 503/429."""
+    last_err = "No models available"
+    for model in _TEXT_MODELS:
+        try:
+            return _client().models.generate_content(model=model, contents=prompt).text
+        except Exception as e:
+            err = str(e)
+            if "503" in err or "429" in err or "UNAVAILABLE" in err or "quota" in err.lower():
+                last_err = f"{model}: {err[:80]}"
+                continue
+            raise
+    return f"Document analysis failed (all models unavailable): {last_err}"
 
 
 def extract_text_from_file(file_path: str) -> str:
@@ -61,8 +84,7 @@ Then provide:
 Document content:
 {content}"""
 
-        response = _client().models.generate_content(model="gemini-2.5-flash", contents=prompt)
-        raw = response.text
+        raw = _generate_with_fallback(prompt)
         lines = [l.strip() for l in raw.split("\n") if l.strip()]
         key_points = [
             l.lstrip("•-*123456789. ")
