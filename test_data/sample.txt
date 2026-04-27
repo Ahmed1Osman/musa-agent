@@ -1,0 +1,5 @@
+Ahmed Othman is an AI Engineer specializing in LLM systems and RAG architectures.
+He has built production systems for healthcare and government clients in Egypt.
+His key projects include MAYOM (a self-evolving knowledge graph) and an enterprise
+RAG system with 7 microservices achieving over 90% accuracy using RAGAS evaluation.
+He has expertise in LangChain, LangGraph, Neo4j, FastAPI, and Docker.
