@@ -232,7 +232,7 @@ musa-agent/
 ### 1. Clone and install
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/musa-agent
+git clone https://github.com/Ahmed1Osman/musa-agent
 cd musa-agent
 pip install -r requirements.txt
 ```
@@ -248,8 +248,8 @@ brew install portaudio ffmpeg
 Edit `.env`:
 
 ```env
-GROQ_API_KEY=        # Free at groq.com — used for LLM + Whisper STT
-GEMINI_API_KEY=      # Free at aistudio.google.com — used for vision + reasoning
+GROQ_API_KEY=        
+GEMINI_API_KEY=     
 LANGCHAIN_API_KEY=   # Free at smith.langchain.com — optional, enables LangSmith tracing
 LANGCHAIN_TRACING_V2=false
 LANGCHAIN_PROJECT=musa-agent
